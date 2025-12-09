@@ -35,9 +35,9 @@ app.get('/books', (req, res) => {
 });
 
 app.post('/books', (req, res) => {
-    const { title, author, year } = req.body;
-    const sql = 'INSERT INTO konyvek (title, author, year) VALUES (?, ?, ?)';
-    db.query(sql, [title, author, year], (err, result) => {
+    const { cim, szerzo, mufaj } = req.body;
+    const sql = 'INSERT INTO konyvek (cim, szerzo, mufaj) VALUES (?, ?, ?)';
+    db.query(sql, [cim, szerzo, mufaj], (err, result) => {
         if (err) {
             console.error('Hiba a könyv hozzáadásakor:', err);
             res.status(500).json({ error: 'Hiba a könyv hozzáadásakor' });
@@ -49,14 +49,24 @@ app.post('/books', (req, res) => {
 
 app.delete('/books/:id', (req, res) => {
     const bookId = req.params.id;
-    const sql = 'DELETE FROM konyvek WHERE id = ?';
-    db.query(sql, [bookId], (err, result) => {
+    // Először töröljük a kapcsolódó rekordokat a konyvek_kolcsonzes táblából
+    const deleteRelations = 'DELETE FROM konyvek_kolcsonzes WHERE konyv_id = ?';
+    db.query(deleteRelations, [bookId], (err) => {
         if (err) {
-            console.error('Hiba a könyv törlésekor:', err);
-            res.status(500).json({ error: 'Hiba a könyv törlésekor' });
+            console.error('Hiba a kapcsolódó kölcsönzések törlésekor:', err);
+            res.status(500).json({ error: 'Hiba a kapcsolódó kölcsönzések törlésekor' });
             return;
         }
-        res.json({ message: 'Könyv sikeresen törölve' });
+        // Ezután töröljük magát a könyvet
+        const deleteBook = 'DELETE FROM konyvek WHERE konyv_id = ?';
+        db.query(deleteBook, [bookId], (err, result) => {
+            if (err) {
+                console.error('Hiba a könyv törlésekor:', err);
+                res.status(500).json({ error: 'Hiba a könyv törlésekor' });
+                return;
+            }
+            res.json({ message: 'Könyv sikeresen törölve' });
+        });
     });
 });
 
